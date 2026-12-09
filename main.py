@@ -123,7 +123,7 @@ def main():
     # Calculs (par secteur + corrélation + tranches)
     section("5) Calculs")
 
-    # résultats par secteur
+    # ajout des colonnes de resultats par secteur
     grp = (
         df_calc.groupby("secteur_final", dropna=False)
         .agg(
@@ -135,10 +135,6 @@ def main():
         .reset_index()
     )
 
-    grp["taux_men_moy"] = grp["taux_men_moy"].round(1)
-    grp["ips_moy"] = grp["ips_moy"].round(2)
-    grp["va_moy"] = grp["va_moy"].round(1)
-
     print("Résultats par secteur :")
     print(grp)
 
@@ -146,7 +142,7 @@ def main():
     grp.to_csv(OUT_CSV, index=False, sep=";")
     print(f"Export : {OUT_CSV}")
 
-    # Corrélation IPS vs taux mentions
+    # effectue les calculs : Corrélation IPS vs taux mentions
     corr = df_calc[COL_IPS_GT].corr(df_calc[COL_TAUX_MEN], method="pearson")
     print(
         f"\nCorrélation Pearson IPS vs taux de mentions : {corr:.4f} (n={len(df_calc)})"
@@ -253,5 +249,3 @@ def main():
 
     print(phrase)
     section("Fin")
-
-    print(len(grp))
