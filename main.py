@@ -1,251 +1,221 @@
-import os
-
 import matplotlib.pyplot as plt
 import pandas as pd
 
-# decription fichiers
-REGION = "Nouvelle-Aquitaine"
+# Lire les deux fichiers avec pd.read_csv, code uai en texte
+resultats = pd.read_csv(
+    "data/fr-en-indicateurs-de-resultat-des-lycees-gt_v2.csv",
+    sep=";",
+    dtype={"uai": str},
+)
 
-FICH_RES = "data/fr-en-indicateurs-de-resultat-des-lycees-gt_v2.csv"
-FICH_IPS = "data/fr-en-ips-lycees-ap2023.csv"
+ips = pd.read_csv("data/fr-en-ips-lycees-ap2023.csv", sep=";", dtype={"uai": str})
 
-FIG_DIR = "figures"
-OUT_CSV = "synthese.csv"
+# Région choisie
+REGION = "NOUVELLE-AQUITAINE"
 
-# Description Colonnes
-COL_UAI = "uai"
-COL_SECTEUR = "secteur"
+# # Selection des colonnes utiles
+resultats = resultats[
+    ["annee", "uai", "secteur", "libelle_region", "taux_men_total", "va_men_total"]
+]
 
-COL_TAUX_MEN = "taux_men_total"
-COL_VA_MEN = "va_men_total"
-COL_IPS_GT = "ips_voie_gt"
+ips = ips[["rentree_scolaire", "uai", "region_academique", "ips_voie_gt"]]
 
-COL_ANNEE = "annee"
-COL_REN_TREE = "rentree_scolaire"
+# Filtrage region et année
+resultats = resultats[
+    (resultats["annee"] == 2025) & (resultats["libelle_region"] == REGION)
+]
 
-COL_REGION_RES = "libelle_region"  # résultats
-COL_REGION_IPS = "region_academique"  # IPS
+ips = ips[
+    (ips["rentree_scolaire"] == "2024-2025") & (ips["region_academique"] == REGION)
+]
 
-# mise en forme pour limiter le nombre de colonnes
-pd.set_option("display.max_columns", None)
-pd.set_option("display.width", 2000)
+# Compter valeurs manquantes
+print("\nValeurs manquantes résultats :")
+print(resultats.isna().sum())
 
+print("\nValeurs manquantes IPS :")
+print(ips.isna().sum())
 
-# Fonctions
-# affiche un titre bien visible dans la console.
-def section(titre: str):
-    """Séparateur pour que le fichier reste lisible."""
-    print("\n" + "=" * 70)
-    print(titre)
-    print("=" * 70)
+# comptage nombre de lycées avant jointure
+print("\nValeurs manquantes IPS :")
+print(ips.isna().sum())
 
+# Jointure des deux fichiers grâce à uai
+lycees = pd.merge(resultats, ips, on="uai", how="inner")
 
-# lit le CSV en ettant des séparateurs ;
-# et garde uai en texte pour éviter les soucis de format.
-def load_csv(path: str) -> pd.DataFrame:
-    """Lit un CSV séparé par ';' et garde uai en texte (zéros à gauche)."""
-    return pd.read_csv(
-        path,
-        sep=";",
-        dtype={COL_UAI: str},
-        skipinitialspace=True,
+# Comptage nombre lycée aprés jointure
+print("Après jointure :", len(lycees))
+
+# Résultats par secteur
+resultats_secteur = (
+    lycees.groupby("secteur")
+    .agg(
+        nb_lycees=("uai", "count"),
+        mentions_moyennes=("taux_men_total", "mean"),
+        ips_moyen=("ips_voie_gt", "mean"),
+        va_moyenne=("va_men_total", "mean"),
+    )
+    .round(1)
+)
+
+print("\nRésultats par secteur")
+print(resultats_secteur)
+
+# Correlation IPS / mentions
+
+correlation = lycees["ips_voie_gt"].corr(lycees["taux_men_total"])
+
+print("\nCorrélation IPS / taux de mentions :", round(correlation, 3))
+
+# Production graphiques
+
+# Une couleur par secteur, la même dans les deux graphes
+couleurs = {"public": "tab:blue", "privé sous contrat": "tab:orange"}
+
+## Nuage de points : une couleur par secteur
+for secteur in ["public", "privé sous contrat"]:
+    groupe = lycees[lycees["secteur"] == secteur]
+    plt.scatter(
+        groupe["ips_voie_gt"],
+        groupe["taux_men_total"],
+        label=secteur,
+        color=couleurs[secteur],
     )
 
+plt.xlabel("IPS de la voie générale et technologique")
+plt.ylabel("Taux de mentions, en %")
+plt.title("IPS et taux de mentions des lycées")
+plt.legend()
+plt.savefig("figures/nuage-ips-mentions.png")
+plt.show()
 
-def to_num(s):
-    """Convertit en nombre. Les valeurs impossibles deviennent NaN."""
-    return pd.to_numeric(s, errors="coerce")
+plt.figure(figsize=(8, 6))
 
+for secteur in lycees["secteur"].unique():
+    sous_table = lycees[lycees["secteur"] == secteur]
 
-# Script principal
-def main():
-    os.makedirs(FIG_DIR, exist_ok=True)  # crée le dossier pour les figures
+plt.scatter(sous_table["ips_voie_gt"], sous_table["taux_men_total"], label=secteur)
+plt.title("IPS et taux de mentions en Nouvelle-Aquitaine")
+plt.xlabel("IPS")
+plt.ylabel("Taux de mentions (%)")
+plt.legend()
 
-    section("1) Besoin & 2) Données (rappel)")
-    print(f"Région : {REGION}")
-    print("Question : les lycées privés font-ils mieux que les lycées publics ?")
-    print("Indicateurs : taux de mentions, valeur ajoutée, et IPS (comparaison).")
+plt.figtext(0.5, 0.01, "Source : DEPP", ha="center")
 
-    section("3) Extraction (lecture + filtres + jointure par UAI)")
+plt.savefig("figures/nuage-ips-mentions.png", bbox_inches="tight")
 
-    # charge les 2 fichiers CSV
-    df_res = load_csv(FICH_RES)
-    df_ips = load_csv(FICH_IPS)
+plt.close()
 
-    # Filtre les deux fichiers sur la région et les dates
-    # (2024-2025 pour rentree scolaire et 2025 pour annee )
-    df_res_f = df_res[
-        (df_res[COL_REGION_RES].astype(str) == REGION)
-        & (df_res[COL_ANNEE].astype(str) == "2025")
-    ].copy()
+# Création des tranches d'IPS
+bornes = [0, 110, 125, 140, 200]
+noms = ["moins de 110", "110 à 125", "125 à 140", "plus de 140"]
+lycees["tranche"] = pd.cut(lycees["ips_voie_gt"], bins=bornes, labels=noms)
 
-    df_ips_f = df_ips[
-        (df_ips[COL_REGION_IPS].astype(str) == REGION)
-        & (df_ips[COL_REN_TREE].astype(str).str.contains("2024", na=False))
-    ].copy()
+# Calcul des moyennes
+moyennes = lycees.groupby(["tranche", "secteur"], observed=False)[
+    "taux_men_total"
+].mean()
+tableau = moyennes.unstack()
+print(tableau.round(1))
+print(lycees.groupby(["tranche", "secteur"], observed=False).size().unstack())
 
-    # Garder seulement les colonnes utiles avant jointure (plus rapide) et en fait une copie
-    df_res_f = df_res_f[[COL_UAI, COL_SECTEUR, COL_TAUX_MEN, COL_VA_MEN]].copy()
-    df_ips_f = df_ips_f[[COL_UAI, COL_SECTEUR, COL_IPS_GT]].copy()
+# graphique
+tableau.plot(kind="bar", color=[couleurs[s] for s in tableau.columns])
+plt.xlabel("Tranche d'IPS")
+plt.ylabel("Taux de mentions moyen, en %")
+plt.title("Taux de mentions moyen par tranche d'IPS")
+plt.xticks(rotation=0)
+plt.savefig("figures/tranches-ips.png")
+plt.show()
 
-    # Jointure INNER : on ne garde que les lycées présents dans les deux fichiers
-    df = df_res_f.merge(
-        df_ips_f,
-        on=COL_UAI,
-        how="inner",
-        suffixes=("_res", "_ips"),
-        validate="many_to_one",  # plus tolérant si un UAI apparaît plusieurs fois
+for i, (_, ligne) in enumerate(graphique.iterrows()):
+    ax.text(
+        i // 2 + (-0.12 if ligne["secteur"] == "public" else 0.12),
+        ligne["taux_mentions_moyen"] + 1,
+        f"n={ligne['effectif']}",
+        ha="center",
     )
 
-    # Secteur final pour sécuriser;
-    # si secteur_res est vide (NaN), alors on prend secteur_ips”.sinon, on garde secteur_res.
-    df["secteur_final"] = df["secteur_res"].fillna(df["secteur_ips"])
-    df = df[df["secteur_final"].notna()].copy()
+# Restitution
+public = resultats_secteur.loc["Public"]
+prive = resultats_secteur.loc["Privé"]
 
-    # Ces lignes convertissent taux_men_total, va_men_total et ips_voie_gt en nombres
-    # pour que les calculs et graphiques fonctionnent,
-    # en mettant NaN quand la conversion est impossible
-    section("4) Nettoyage (conversion numérique)")
+ecart_mentions = prive["mentions_moyennes"] - public["mentions_moyennes"]
 
-    df[COL_TAUX_MEN] = to_num(df[COL_TAUX_MEN])
-    df[COL_VA_MEN] = to_num(df[COL_VA_MEN])
-    df[COL_IPS_GT] = to_num(df[COL_IPS_GT])
-
-    # On ne garde que les lycées/secteurs où toutes les variables nécessaires aux calculs
-    # (mentions, valeur ajoutée, IPS et secteur) sont bien renseignées,
-    #  puis tu affiches combien il en reste.
-
-    df_calc = df.dropna(
-        subset=[COL_TAUX_MEN, COL_VA_MEN, COL_IPS_GT, "secteur_final"]
-    ).copy()
-    print(f"Lignes après jointure et nettoyage : {len(df_calc)}")
-
-    # Calculs (par secteur + corrélation + tranches)
-    section("5) Calculs")
-
-    # ajout des colonnes de resultats par secteur
-    grp = (
-        df_calc.groupby("secteur_final", dropna=False)
-        .agg(
-            nb_lycees=("uai", "nunique"),
-            taux_men_moy=(COL_TAUX_MEN, "mean"),
-            ips_moy=(COL_IPS_GT, "mean"),
-            va_moy=(COL_VA_MEN, "mean"),
-        )
-        .reset_index()
+print(
+    f"En 2025, en {REGION}, les lycées privés "
+    f"({int(prive['nb_lycees'])} établissements) "
+    f"présentent un taux moyen de mentions de "
+    f"{prive['mentions_moyennes']} % pour un IPS moyen "
+    f"de {prive['ips_moyen']}, contre "
+    f"{public['mentions_moyennes']} % et un IPS moyen de "
+    f"{public['ips_moyen']} dans le public ; "
+    f"l'écart moyen observé est de "
+    f"{round(ecart_mentions, 1)} points."
     )
+tableau.plot(kind="bar", color=[couleurs[s] for s in tableau.columns])
+    plt.xlabel("Tranche d'IPS")
+    plt.ylabel("Taux de mentions moyen, en %")
+    plt.title("Taux de mentions moyen par tranche d'IPS")
+    plt.xticks(rotation=0)
+    plt.savefig("figures/tranches-ips.png")
+    plt.show()
 
-    print("Résultats par secteur :")
-    print(grp)
+# Ajouter les effectifs dans le graphique (public)
+############################################################
 
-    # Export du dataframe en fichier CSV
-    grp.to_csv(OUT_CSV, index=False, sep=";")
-    print(f"Export : {OUT_CSV}")
+FONTSIZE_EFFECTIFS = 8
+ECART_RECTANGLE_EFFECTIF = 2
+COLOR_EFFECTIFS = "black"
+DECALAGE_EFFECTIFS_PRIVES = 0.25
 
-    # effectue les calculs : Corrélation IPS vs taux mentions
-    corr = df_calc[COL_IPS_GT].corr(df_calc[COL_TAUX_MEN], method="pearson")
-    print(
-        f"\nCorrélation Pearson IPS vs taux de mentions : {corr:.4f} (n={len(df_calc)})"
+
+ips_moyens_publics = tableau["public"].tolist()
+effectifs_public = (
+    lycees.groupby(["tranche", "secteur"], observed=False).size().unstack()["public"].tolist()
+)
+
+compteur = 0
+for ips_moyen, effectif in zip(ips_moyens_publics, effectifs_public):
+    plt.annotate(
+        f"n={effectif}",
+        (compteur, ips_moyen + ECART_RECTANGLE_EFFECTIF),
+        fontsize=FONTSIZE_EFFECTIFS,
+        color=COLOR_EFFECTIFS,
     )
+    compteur += 1
 
-    # calcul des tranches d’IPS (5 quantiles)
-    dtmp = df_calc[["ips_voie_gt", "taux_men_total", "secteur_final", "uai"]].copy()
-    dtmp["ips_tranche"] = pd.qcut(dtmp["ips_voie_gt"], q=5, duplicates="drop")
+############################################################
+# Ajouter les effectifs dans le graphique (prive)
+############################################################
+ips_moyens_prives = tableau["privé sous contrat"].tolist()
+effectifs_prives = (
+    lycees.groupby(["tranche", "secteur"], observed=False)
+    .size()
+    .unstack()["privé sous contrat"]
+    .tolist()
+)
 
-    tranches = (
-        dtmp.groupby(["ips_tranche", "secteur_final"])
-        .agg(
-            n_lycees=("uai", "nunique"),
-            taux_men_moy=("taux_men_total", "mean"),
-        )
-        .reset_index()
+compteur = 0
+for ips_moyen, effectif in zip(ips_moyens_prives, effectifs_prives):
+    plt.annotate(
+        f"n={effectif}",
+        (compteur - DECALAGE_EFFECTIFS_PRIVES, ips_moyen + ECART_RECTANGLE_EFFECTIF),
+        fontsize=FONTSIZE_EFFECTIFS,
+        color=COLOR_EFFECTIFS,
     )
-    tranches["taux_men_moy"] = tranches["taux_men_moy"].round(1)
+    compteur += 1
 
-    section("Tranches d’IPS")
-    print(tranches.head(15))
 
-    # Visualisation
-    section("6) Visualisation (2 figures)")
+plt.xlabel("Tranche d'IPS")
+plt.ylabel("Taux de mentions moyen, en %")
+plt.title("Taux de mentions moyen par tranche d'IPS")
+plt.xticks(rotation=0)
+plt.savefig("figures/tranches-ips.png")
+# plt.show()
 
-    # Figure 1 : nuage IPS vs taux mentions
-    fig1_path = os.path.join(FIG_DIR, "nuage-ips-mentions.png")
-    plt.figure(figsize=(8.5, 5.5))
 
-    secteurs = sorted(df_calc["secteur_final"].unique())
-    for sec in secteurs:
-        dsec = df_calc[df_calc["secteur_final"] == sec]
-        plt.scatter(
-            dsec[COL_IPS_GT], dsec[COL_TAUX_MEN], alpha=0.7, s=28, label=str(sec)
-        )
+# ajoute dans le requirements.txt la ligne : tabulate
+print(tableau.round(1).fillna("Néant").to_markdown())
 
-    plt.title(f"{REGION} : IPS vs taux de mentions (Bac GT 2025)")
-    plt.xlabel("IPS voie générale & technologique")
-    plt.ylabel("Taux de mentions (%)")
-    plt.grid(True, alpha=0.3)
-    plt.legend(title="Secteur")
-    plt.tight_layout()
-    plt.savefig(fig1_path, dpi=200)
-    plt.close()
-    print(f"Figure : {fig1_path}")
-
-    # Figure 2 : tranches IPS (une courbe par secteur)
-    fig2_path = os.path.join(FIG_DIR, "tranches-ips.png")
-    plt.figure(figsize=(8.5, 5.5))
-
-    # On ordonne les tranches par leur milieu (meilleure lecture)
-    dtmp["ips_tranche"] = dtmp["ips_tranche"].cat.reorder_categories(
-        dtmp["ips_tranche"].cat.categories, ordered=True
-    )
-
-    for sec in secteurs:
-        tsec = tranches[tranches["secteur_final"] == sec].copy()
-        # pour tracer en “x” : on utilise le rang de la tranche
-        tsec = tsec.sort_values("ips_tranche")
-        x = range(len(tsec))
-        plt.plot(list(x), tsec["taux_men_moy"], marker="o", label=str(sec))
-
-        # annotations n_lycees
-        for i, n in enumerate(tsec["n_lycees"].tolist()):
-            plt.text(i, tsec["taux_men_moy"].iloc[i], f" n={n}", fontsize=8)
-
-    plt.title(f"{REGION} : taux de mentions par tranches d’IPS (Bac GT 2025)")
-    plt.xlabel("Tranche d’IPS (de faible à forte)")
-    plt.ylabel("Taux de mentions moyen (%)")
-    plt.grid(True, alpha=0.3)
-    plt.legend(title="Secteur")
-    plt.tight_layout()
-    plt.savefig(fig2_path, dpi=200)
-    plt.close()
-    print(f"Figure : {fig2_path}")
-
-    # ============= 7) Restitution (phrase unique) =============
-    section("7) Restitution (phrase unique)")
-
-    # Pour rester simple : on compare juste les 2 secteurs les plus fréquents
-    secteurs_pop = grp.sort_values("nb_lycees", ascending=False)[
-        "secteur_final"
-    ].tolist()
-    s1 = secteurs_pop[0] if len(secteurs_pop) > 0 else None
-    s2 = secteurs_pop[1] if len(secteurs_pop) > 1 else None
-
-    if s1 and s2:
-        row1 = grp[grp["secteur_final"] == s1].iloc[0]
-        row2 = grp[grp["secteur_final"] == s2].iloc[0]
-
-        population = df_calc["uai"].nunique()
-        phrase = (
-            f"Pour la session 2025 en {REGION} (population = {population} lycées GT à élèves comparables via IPS), "
-            f"le taux de mentions moyen est de {row1['taux_men_moy']}% pour {s1} (IPS moyen = {row1['ips_moy']}) "
-            f"contre {row2['taux_men_moy']}% pour {s2} (IPS moyen = {row2['ips_moy']}) ; "
-            f"la valeur ajoutée moyenne est {row1['va_moy']} pour {s1} et {row2['va_moy']} pour {s2}."
-        )
-    else:
-        population = df_calc["uai"].nunique()
-        phrase = (
-            f"Pour la session 2025 en {REGION} (population = {population} lycées GT à élèves comparables via IPS), "
-            f"je n’ai pas assez de secteurs pour faire une comparaison complète privé/public."
-        )
-
-    print(phrase)
-    section("Fin")
+```
