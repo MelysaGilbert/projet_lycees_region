@@ -47,8 +47,6 @@ Colonnes utilisées :
 - `taux_men_total`
 - `va_men_total`
 
-Lien :
-https://data.education.gouv.fr
 
 ---
 
@@ -65,18 +63,13 @@ Colonnes utilisées :
 - `region_academique`
 - `ips_voie_gt`
 
-Lien :
-https://data.education.gouv.fr
-
-
 ---
 
 ## 3. Préparation des données
 
 ### Filtrage
 
-Le script conserve uniquement :
-
+On conserve uniquement :
 - les établissements de Nouvelle-Aquitaine ;
 - la session 2025 pour les résultats ;
 - la rentrée 2024-2025 pour l'IPS.
@@ -154,7 +147,7 @@ Le script :
 
 ---
 
-## 6. Résultats par secteur
+## 6. Résultats
 
 Le script produit un tableau récapitulatif contenant, pour chaque secteur :
 
@@ -163,23 +156,16 @@ Le script produit un tableau récapitulatif contenant, pour chaque secteur :
 - l'IPS moyen ;
 - la valeur ajoutée moyenne.
 
-Exemple :
-
-| secteur | nb_lycees | mentions_moyennes | ips_moyen | va_moyenne |
-|----------|----------:|------------------:|----------:|-----------:|
-| Public | ... | ... | ... | ... |
-| Privé sous contrat | ... | ... | ... | ... |
-
 ---
 
 ## 7. Corrélation IPS / taux de mentions
 
-Le coefficient de corrélation de Pearson est calculé entre :
+Le coefficient de corrélation est calculé entre :
 
 - `ips_voie_gt`
 - `taux_men_total`
 
-Ce calcul permet de mesurer le lien entre origine sociale moyenne des élèves et réussite au baccalauréat.
+Ce calcul permet de mesurer le lien entre origine sociale moyenne des élèves et la réussite au baccalauréat.
 
 ---
 
@@ -225,25 +211,7 @@ Comparer les deux secteurs à niveau social comparable.
 
 ---
 
-## 9. Phrase de restitution
-
-Le programme affiche une phrase de synthèse contenant :
-
-- la région étudiée ;
-- l'année analysée ;
-- le nombre de lycées observés ;
-- le taux moyen de mentions ;
-- l'IPS moyen ;
-- la valeur ajoutée moyenne ;
-- l'écart observé entre public et privé à IPS comparable.
-
-Exemple :
-
-> En 2025, les lycées privés de Nouvelle-Aquitaine présentent un taux moyen de mentions de X %, pour un IPS moyen de Y, contre Z % dans le public. À IPS comparable, l'écart observé est de N points de pourcentage. La valeur ajoutée moyenne est de V points.
-
----
-
-## 10. Arborescence du projet
+## 9. Arborescence du projet
 
 ```text
 projet_lycees_region
@@ -262,7 +230,7 @@ projet_lycees_region
 
 ---
 
-## 11. Dépôt GitHub
+## 10. Dépôt GitHub
 
 Le dépôt GitHub contient :
 
@@ -279,7 +247,7 @@ Le dépôt **ne contient pas** :
 
 ---
 
-## 12. Historique Git
+## 11. Historique Git
 
 Un commit est réalisé pour chaque étape importante :
 

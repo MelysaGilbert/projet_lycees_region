@@ -128,17 +128,31 @@ plt.xticks(rotation=0)
 plt.savefig("figures/tranches-ips.png")
 plt.show()
 
-for i, (_, ligne) in enumerate(graphique.iterrows()):
-    ax.text(
-        i // 2 + (-0.12 if ligne["secteur"] == "public" else 0.12),
-        ligne["taux_mentions_moyen"] + 1,
-        f"n={ligne['effectif']}",
-        ha="center",
-    )
+ax = tableau.plot(kind="bar", color=[couleurs[s] for s in tableau.columns])
+
+effectifs = lycees.groupby(["tranche", "secteur"], observed=False).size().unstack()
+
+for conteneur, secteur in zip(ax.containers, tableau.columns):
+    for barre, n in zip(conteneur, effectifs[secteur]):
+        ax.annotate(
+            f"n={int(n)}",
+            (barre.get_x() + barre.get_width() / 2, barre.get_height()),
+            xytext=(0, 3),
+            textcoords="offset points",
+            ha="center",
+            fontsize=8,
+        )
+
+plt.xlabel("Tranche d'IPS")
+plt.ylabel("Taux de mentions moyen, en %")
+plt.title("Taux de mentions moyen par tranche d'IPS")
+plt.xticks(rotation=0)
+plt.savefig("figures/tranches-ips.png")
+plt.show()
 
 # Restitution
-public = resultats_secteur.loc["Public"]
-prive = resultats_secteur.loc["Privé"]
+public = resultats_secteur.loc["public"]
+prive = resultats_secteur.loc["privé sous contrat"]
 
 ecart_mentions = prive["mentions_moyennes"] - public["mentions_moyennes"]
 
@@ -152,14 +166,15 @@ print(
     f"{public['ips_moyen']} dans le public ; "
     f"l'écart moyen observé est de "
     f"{round(ecart_mentions, 1)} points."
-    )
+)
 tableau.plot(kind="bar", color=[couleurs[s] for s in tableau.columns])
-    plt.xlabel("Tranche d'IPS")
-    plt.ylabel("Taux de mentions moyen, en %")
-    plt.title("Taux de mentions moyen par tranche d'IPS")
-    plt.xticks(rotation=0)
-    plt.savefig("figures/tranches-ips.png")
-    plt.show()
+
+plt.xlabel("Tranche d'IPS")
+plt.ylabel("Taux de mentions moyen, en %")
+plt.title("Taux de mentions moyen par tranche d'IPS")
+plt.xticks(rotation=0)
+plt.savefig("figures/tranches-ips.png")
+plt.show()
 
 # Ajouter les effectifs dans le graphique (public)
 ############################################################
@@ -172,7 +187,10 @@ DECALAGE_EFFECTIFS_PRIVES = 0.25
 
 ips_moyens_publics = tableau["public"].tolist()
 effectifs_public = (
-    lycees.groupby(["tranche", "secteur"], observed=False).size().unstack()["public"].tolist()
+    lycees.groupby(["tranche", "secteur"], observed=False)
+    .size()
+    .unstack()["public"]
+    .tolist()
 )
 
 compteur = 0
@@ -214,8 +232,4 @@ plt.xticks(rotation=0)
 plt.savefig("figures/tranches-ips.png")
 # plt.show()
 
-
-# ajoute dans le requirements.txt la ligne : tabulate
-print(tableau.round(1).fillna("Néant").to_markdown())
-
-```
+print(tableau.round(1).fillna("Néant"))
